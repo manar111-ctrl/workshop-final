@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>موقعي — منشورات Supabase</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 760px;
+      margin: 36px auto;
+      padding: 0 16px;
+      background: #f4f4f5;
+      color: #18181b;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e4e4e7;
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    h1, h2 { margin-top: 0; }
+    input, textarea, button {
+      width: 100%;
+      padding: 11px 13px;
+      margin-top: 8px;
+      border-radius: 10px;
+      border: 1px solid #d4d4d8;
+      box-sizing: border-box;
+      font-size: 15px;
+      font-family: inherit;
+    }
+    button {
+      background: #18181b;
+      color: #ffffff;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      margin-top: 12px;
+    }
+    button:hover { opacity: 0.92; }
+    .post {
+      border-bottom: 1px solid #f4f4f5;
+      padding: 12px 0;
+    }
+    .post:last-child { border-bottom: none; }
+    .meta {
+      font-size: 12px;
+      color: #71717a;
+      margin-top: 4px;
+    }
+    .status {
+      font-size: 13px;
+      margin-top: 10px;
+      color: #15803d;
+    }
+    .error { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>موقعي التفاعلي</h1>
+    <p>إضافة وعرض المنشورات مباشرة عبر قاعدة بيانات Supabase.</p>
+    <form id="post-form">
+      <input id="title" type="text" placeholder="عنوان المنشور" required />
+      <textarea id="content" rows="3" placeholder="محتوى المنشور" required></textarea>
+      <button type="submit">نشر وحفظ</button>
+      <div id="status" class="status"></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>المنشورات المحفوظة</h2>
+    <div id="posts-list">جاري التحميل...</div>
+  </div>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+    const SUPABASE_URL = 'https://cewcrunduylisoyrkgld.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_bVImmU1UdUpeeppdr1MBXw_rlRJNb4R';
+    const TABLE_NAME = 'posts';
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+    const listEl = document.getElementById('posts-list');
+    const formEl = document.getElementById('post-form');
+    const statusEl = document.getElementById('status');
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    async function loadPosts() {
+      const { data, error } = await supabase
+        .from(TABLE_NAME)
+        .select('id, title, content, created_at')
+        .order('id', { ascending: false });
+
+      if (error) {
+        listEl.innerHTML = `<div class="error">تعذر تحميل البيانات: ${escapeHtml(error.message)}</div>`;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        listEl.textContent = 'لا توجد منشورات بعد. جرّبي إضافة أول منشور.';
+        return;
+      }
+
+      listEl.innerHTML = data
+        .map((row) => {
+          const dateText = row.created_at
+            ? new Date(row.created_at).toLocaleString('ar')
+            : '';
+          return `
+            <div class="post">
+              <strong>${escapeHtml(row.title)}</strong>
+              <div>${escapeHtml(row.content)}</div>
+              ${dateText ? `<div class="meta">${escapeHtml(dateText)}</div>` : ''}
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    formEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      statusEl.textContent = '';
+      statusEl.className = 'status';
+
+      const title = document.getElementById('title').value.trim();
+      const content = document.getElementById('content').value.trim();
+      if (!title || !content) return;
+
+      const { error } = await supabase
+        .from(TABLE_NAME)
+        .insert([{ title, content }]);
+
+      if (error) {
+        statusEl.textContent = 'خطأ أثناء الحفظ: ' + error.message;
+        statusEl.className = 'status error';
+        return;
+      }
+
+      formEl.reset();
+      statusEl.textContent = 'تم الحفظ بنجاح!';
+      loadPosts();
+    });
+
+    loadPosts();
+  </script>
+</body>
+</html>
